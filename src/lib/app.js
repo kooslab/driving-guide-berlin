@@ -1,5 +1,6 @@
 // src/lib/app.js
 import { SceneView, NS, COL, T_ARRIVE } from './engine.js';
+import { ThreeSceneView } from './engine3d.js';
 import { signSVG, SIGNS } from './signs.js';
 
 const BASE_RATE = 0.7;
@@ -18,7 +19,7 @@ export function initApp(SCENES, CHAPTERS, config) {
   let player = null;
 
   class Player {
-    constructor(view, ui){ this.view=view; this.ui=ui; this.speed=1; this.playing=false; this.loop=false; this.quiz=false; this.quizAsked=false; this.t=0; this.last=null; this._capIdx=-1; this.render(0);
+    constructor(view, ui){ this.view=view; this.ui=ui; this.speed=1; this.playing=false; this.loop=false; this.quiz=false; this.quizAsked=false; this.t=0; this.last=null; this._capIdx=-1; this.threeView=null; this.render(0);
       if(ui){ ui.play.onclick=()=> this.playing? this.pause(): this.play(); ui.step.onclick=()=> this.step(); ui.replay.onclick=()=> this.replay(); ui.speed.onclick=()=> this.toggleSpeed(); ui.quizBtn.onclick=()=> this.setQuiz(!this.quiz);
         const kf = view.keyframes; ui.tl.innerHTML='<i></i>'+kf.map(k=>`<b style="left:${(k/view.duration*100).toFixed(1)}%"></b>`).join('');
         ui.tl.onclick=(e)=>{ const r=ui.tl.getBoundingClientRect(); this.t = (e.clientX-r.left)/r.width*view.duration; this.render(this.t); }; }
@@ -34,7 +35,7 @@ export function initApp(SCENES, CHAPTERS, config) {
       if(this.quiz && !this.quizAsked && this.t>=T_ARRIVE+0.3){ this.t=T_ARRIVE+0.3; this.render(this.t); this.askQuiz(); return; }
       if(this.t>=this.view.duration){ this.t=this.view.duration; this.render(this.t); if(this.loop){ this.t=0; } else { this.pause(); return; } }
       this.render(this.t); this.raf=requestAnimationFrame(ts2=>this.tick(ts2)); }
-    render(t){ const v=this.view; v.setTime(t); if(!this.ui) return; this.ui.tl.firstChild.style.width=(t/v.duration*100)+'%';
+    render(t){ const v=this.view; v.setTime(t); if(this.threeView) this.threeView.setTime(t); if(!this.ui) return; this.ui.tl.firstChild.style.width=(t/v.duration*100)+'%';
       const caps = v.scene.captions||[]; let ci=0; for(let i=1;i<caps.length;i++){ if(v.capTimes[i]!=null && t>=v.capTimes[i]) ci=i; }
       if(this.quiz && v.quizHidden && ci>0) ci=0;
       const text = caps[ci]||'';
@@ -45,6 +46,7 @@ export function initApp(SCENES, CHAPTERS, config) {
       this.ui.quiz.classList.remove('hidden');
       this.ui.quiz.innerHTML = `<p>${q.q||'Who goes first?'}</p><div class="opts">${opts.map(id=>{ const a=v.actors.find(x=>x.id===id); return `<button data-id="${id}"><span class="dot" style="background:${a?a.color:'#999'}"></span>${a&&a.def.label?a.def.label:id==='you'?'You (blue)':id}</button>`; }).join('')}</div><div class="fb"></div>`;
       this.ui.quiz.querySelectorAll('button').forEach(b=> b.onclick=()=>{ const ok = ans.length===0 || ans.includes(b.dataset.id); const fb=this.ui.quiz.querySelector('.fb'); fb.className='fb '+(ok?'ok':'no'); fb.textContent = ok? 'Correct. ' + (q.why||'Watch the animation to see the full order.') : 'Not quite. ' + (q.why||'Watch who actually goes first.'); v.quizHidden=false; this.ui.quiz.querySelectorAll('button').forEach(x=>x.disabled=true); setTimeout(()=>this.play(), 900); }); }
+    toggle3d(canvas){ if(this.threeView){ this.threeView.dispose(); this.threeView=null; if(this.ui){ this.ui.svg.classList.remove('hidden'); this.ui.btn3d.classList.remove('on'); } } else { if(this.ui){ this.ui.svg.classList.add('hidden'); this.ui.btn3d.classList.add('on'); } this.threeView=new ThreeSceneView(canvas, this.view.scene, this.view); this.threeView.setTime(this.t); } }
   }
 
   function route(){ const h = location.hash.replace('#','') || 'home'; const [k, v] = h.split('/');
@@ -116,7 +118,7 @@ export function initApp(SCENES, CHAPTERS, config) {
       <div class="scene-head"><h2>${s.title}</h2><p class="de">${s.de||''}</p></div>
       <div class="grid">
         <div>
-          <div class="stage"><svg id="stage"></svg>
+          <div class="stage"><svg id="stage"></svg><canvas id="stage3d" class="hidden"></canvas>
             <div class="timeline" id="tl"><i></i></div>
             <div class="caption" id="cap"></div>
             <div class="quiz hidden" id="quiz"></div>
@@ -126,6 +128,7 @@ export function initApp(SCENES, CHAPTERS, config) {
               <button id="btnReplay">${ICON.replay} Replay</button>
               <button id="btnSpeed" title="Slow motion">1/2x</button>
               <span class="spacer"></span>
+              <button id="btn3d" title="Switch to 3D driver view">3D view</button>
               <button id="btnQuiz" title="Hide the answer and guess first">Quiz mode</button>
             </div>
           </div>
@@ -144,7 +147,8 @@ export function initApp(SCENES, CHAPTERS, config) {
     if(next){ const b=document.createElement('button'); b.className='fn-next'; b.textContent=next.title.slice(0,28)+' ->'; b.onclick=()=>location.hash='s/'+next.id; fn.appendChild(b); }
     document.body.appendChild(fn);
     const view = new SceneView($('#stage'), s, {youIsBike});
-    player = new Player(view, { tl:$('#tl'), cap:$('#cap'), quiz:$('#quiz'), play:$('#btnPlay'), step:$('#btnStep'), replay:$('#btnReplay'), speed:$('#btnSpeed'), quizBtn:$('#btnQuiz') });
+    player = new Player(view, { tl:$('#tl'), cap:$('#cap'), quiz:$('#quiz'), play:$('#btnPlay'), step:$('#btnStep'), replay:$('#btnReplay'), speed:$('#btnSpeed'), quizBtn:$('#btnQuiz'), svg:$('#stage'), btn3d:$('#btn3d') });
+    $('#btn3d').onclick = () => player.toggle3d($('#stage3d'));
     try{ if(localStorage.getItem('bk-quiz')==='1') player.setQuiz(true); }catch(e){}
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(!reduce) player.play();
