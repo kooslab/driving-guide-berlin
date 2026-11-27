@@ -50,7 +50,7 @@ export function initApp(SCENES, CHAPTERS, config) {
   }
 
   function route(){ const h = location.hash.replace('#','') || 'home'; const [k, v] = h.split('/');
-    if(player){ player.stop(); player=null; }
+    if(player){ if(player.threeView){ player.threeView.dispose(); player.threeView=null; } player.stop(); player=null; }
     const fn = document.querySelector('.float-nav'); if(fn) fn.remove();
     if(k==='s') renderScene(v); else if(k==='ch') renderChapter(+v); else if(k==='signs') renderGlossary(); else renderHome();
     main.classList.remove('scene-enter'); void main.offsetWidth; main.classList.add('scene-enter');

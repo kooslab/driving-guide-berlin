@@ -39,6 +39,7 @@ export class ThreeSceneView {
     fill.position.set(-5, 4, -4);
     this._world.add(fill);
 
+    this._roadObjects = [];
     this._buildRoad();
     this._meshes = [];
   }
@@ -56,6 +57,7 @@ export class ThreeSceneView {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), matGround);
     ground.rotation.x = -Math.PI / 2;
     this._world.add(ground);
+    this._roadObjects.push(ground);
 
     const arms = type === 'T'
       ? ['N', 'E', 'S', 'W'].filter(d => d !== road.missing)
@@ -78,6 +80,7 @@ export class ThreeSceneView {
       if (dir === 'E') { m.position.x =  armOffset; m.rotation.z = Math.PI / 2; }
       if (dir === 'W') { m.position.x = -armOffset; m.rotation.z = Math.PI / 2; }
       this._world.add(m);
+      this._roadObjects.push(m);
     };
 
     arms.forEach(dir => {
@@ -89,6 +92,7 @@ export class ThreeSceneView {
     center.rotation.x = -Math.PI / 2;
     center.position.y = 0.01;
     this._world.add(center);
+    this._roadObjects.push(center);
 
     // Dashed center line per arm (3 dashes = 3 segments)
     const dashH = 0.4, dashW = 0.05, dashGap = 0.3;
@@ -104,6 +108,7 @@ export class ThreeSceneView {
         if (dir === 'E') { dash.position.x =  along; dash.rotation.z = Math.PI / 2; }
         if (dir === 'W') { dash.position.x = -along; dash.rotation.z = Math.PI / 2; }
         this._world.add(dash);
+        this._roadObjects.push(dash);
       }
     });
 
@@ -115,6 +120,7 @@ export class ThreeSceneView {
       const off = (100 + 110) * SCALE; // 4.2 from center to block center
       block.position.set(sx * off, kH / 2, sz * off);
       this._world.add(block);
+      this._roadObjects.push(block);
     });
 
     // Simple buildings on corners (visual depth cue)
@@ -128,6 +134,7 @@ export class ThreeSceneView {
       const off = (100 + 220) * SCALE; // building center
       bld.position.set(sx * off, bH / 2 + kH, sz * off);
       this._world.add(bld);
+      this._roadObjects.push(bld);
     });
   }
 
@@ -255,6 +262,10 @@ export class ThreeSceneView {
       m.geometry.dispose();
       if (m.material.dispose) m.material.dispose();
       m.children.forEach(c => { c.geometry?.dispose(); c.material?.dispose(); });
+    });
+    this._roadObjects.forEach(obj => {
+      obj.geometry.dispose();
+      if (obj.material.dispose) obj.material.dispose();
     });
   }
 }
