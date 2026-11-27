@@ -341,7 +341,7 @@ export class SceneView {
         const showIntent = state!=='done' && !(a.def.kind==='ped') && !a.def.noIntent && !(a.def.intentOnlyWhenWaiting && state!=='wait');
         a.intent.setAttribute('opacity', showIntent? .7:0); a.intentHead.setAttribute('opacity', showIntent? .7:0);
       }
-      a.px=x; a.py=y; a.g.setAttribute('transform',`translate(${x} ${y}) rotate(${ang})`);
+      a.px=x; a.py=y; a.ang=ang; a.g.setAttribute('transform',`translate(${x} ${y}) rotate(${ang})`);
       a.g.setAttribute('opacity', state==='done' && (a.def.fadeOut || a.endOff) ? 0 : 1);
       if(a.ind){ let on = (a.def.signalAlways || state==='wait' || state==='go' || (state==='approach' && t>0.6)) && blink && a.def.signal!==false;
         if(a.def.indFrom!=null && !a.static){ const r=this.posOf(a,t); on = blink && (r.len/a.total)>=a.def.indFrom && state!=='done'; }
