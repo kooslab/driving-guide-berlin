@@ -17,6 +17,7 @@ export function initApp(SCENES, CHAPTERS, config) {
   const $ = (s,p)=> (p||document).querySelector(s);
   const main = $('#main'), nav = $('#nav');
   let player = null;
+  let was3d = false;
 
   class Player {
     constructor(view, ui){ this.view=view; this.ui=ui; this.speed=1; this.playing=false; this.loop=false; this.quiz=false; this.quizAsked=false; this.t=0; this.last=null; this._capIdx=-1; this.threeView=null; this.render(0);
@@ -50,8 +51,7 @@ export function initApp(SCENES, CHAPTERS, config) {
   }
 
   function route(){ const h = location.hash.replace('#','') || 'home'; const [k, v] = h.split('/');
-    if(player){ if(player.threeView){ player.threeView.dispose(); player.threeView=null; } player.stop(); player=null; }
-    const fn = document.querySelector('.float-nav'); if(fn) fn.remove();
+    if(player){ was3d = !!player.threeView; if(player.threeView){ player.threeView.dispose(); player.threeView=null; } player.stop(); player=null; }
     if(k==='s') renderScene(v); else if(k==='ch') renderChapter(+v); else if(k==='signs') renderGlossary(); else renderHome();
     main.classList.remove('scene-enter'); void main.offsetWidth; main.classList.add('scene-enter');
     renderNav(k, v); window.scrollTo(0,0); }
@@ -115,7 +115,6 @@ export function initApp(SCENES, CHAPTERS, config) {
     const chIdx = SCENES.filter(x=>x.ch===s.ch).findIndex(x=>x.id===id)+1, chCount = SCENES.filter(x=>x.ch===s.ch).length;
     try{ localStorage.setItem('bk-last', id); }catch(e){}
     main.innerHTML = `<div class="topbar"><div class="crumb">Chapter ${s.ch} &middot; <b>${c.title}</b></div><div class="progress">scene ${chIdx} / ${chCount} &middot; ${idx+1} of ${SCENES.length}</div></div>
-      <div class="scene-head"><h2>${s.title}</h2><p class="de">${s.de||''}</p></div>
       <div class="grid">
         <div>
           <div class="stage"><svg id="stage"></svg><canvas id="stage3d" class="hidden"></canvas>
@@ -134,6 +133,7 @@ export function initApp(SCENES, CHAPTERS, config) {
           </div>
         </div>
         <div class="explain">
+          <div class="scene-head"><h2>${s.title}</h2>${s.de?`<p class="de">${s.de}</p>`:''}</div>
           <div class="card rule"><h3>The rule</h3>${s.rule.split('\n').map(p=>`<p>${p}</p>`).join('')}${s.stvo?`<span class="stvo">${s.stvo}</span>`:''}</div>
           ${s.mistake?`<div class="card mistake"><h3>Common mistake</h3><p>${s.mistake}</p></div>`:''}
           ${s.berlin?`<div class="card berlin"><h3>Berlin note</h3><p>${s.berlin}</p></div>`:''}
@@ -142,14 +142,11 @@ export function initApp(SCENES, CHAPTERS, config) {
       </div>
       <div class="pager">${prev?`<button id="prevBtn"><small>&larr; Previous</small><span>${prev.title}</span></button>`:'<span></span>'}${next?`<button id="nextBtn" class="next"><small>Next &rarr;</small><span>${next.title}</span></button>`:''}</div>`;
     if(prev) $('#prevBtn').onclick=()=> location.hash='s/'+prev.id; if(next) $('#nextBtn').onclick=()=> location.hash='s/'+next.id;
-    const fn = document.createElement('div'); fn.className='float-nav';
-    if(prev){ const b=document.createElement('button'); b.className='fn-prev'; b.textContent='<- '+prev.title.slice(0,28); b.onclick=()=>location.hash='s/'+prev.id; fn.appendChild(b); }
-    if(next){ const b=document.createElement('button'); b.className='fn-next'; b.textContent=next.title.slice(0,28)+' ->'; b.onclick=()=>location.hash='s/'+next.id; fn.appendChild(b); }
-    document.body.appendChild(fn);
     const view = new SceneView($('#stage'), s, {youIsBike});
     player = new Player(view, { tl:$('#tl'), cap:$('#cap'), quiz:$('#quiz'), play:$('#btnPlay'), step:$('#btnStep'), replay:$('#btnReplay'), speed:$('#btnSpeed'), quizBtn:$('#btnQuiz'), svg:$('#stage'), btn3d:$('#btn3d') });
     $('#btn3d').onclick = () => player.toggle3d($('#stage3d'));
     try{ if(localStorage.getItem('bk-quiz')==='1') player.setQuiz(true); }catch(e){}
+    if(was3d) player.toggle3d($('#stage3d'));
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(!reduce) player.play();
   }

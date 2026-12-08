@@ -71,10 +71,11 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid 
 .progress{font:500 12px var(--mono);color:var(--faint)}
 .scene-head h2{font:700 clamp(28px,3.4vw,40px)/1.05 var(--display);margin:0;text-wrap:balance}
 .scene-head .de{font:italic 400 17px var(--body);color:var(--muted);margin:4px 0 0}
-.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:24px;margin-top:18px;align-items:start}
+.explain .scene-head{padding-bottom:14px;margin-bottom:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:24px;margin-top:8px;align-items:start}
 .stage{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
-.stage > svg{display:block;width:100%;height:auto;background:var(--ground)}
-.stage > canvas{display:block;width:100%;aspect-ratio:1/1;background:#9BB8D4}
+.stage > svg{display:block;width:100%;height:auto;max-height:calc(100vh - 280px);background:var(--ground)}
+.stage > canvas{display:block;width:100%;aspect-ratio:1/1;max-height:calc(100vh - 280px);background:#9BB8D4}
 .controls{display:flex;align-items:center;gap:6px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
 .controls button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:600;color:var(--ink)}
 .controls button:hover{background:var(--surface-2)}
@@ -151,15 +152,6 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid 
 .scenelist .de{font:italic 400 12px var(--body);color:var(--muted);display:block;margin-top:2px}
 .hidden{display:none!important}
 .menu-btn{display:none}
-/* floating next/prev — desktop only */
-.float-nav{display:none}
-@media (min-width:901px){
-  .float-nav{position:fixed;bottom:24px;right:28px;display:flex;gap:8px;z-index:50}
-  .float-nav button{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font:600 13px var(--body);color:var(--ink);box-shadow:var(--shadow);cursor:pointer;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .float-nav button:hover{background:var(--surface-2)}
-  .float-nav button.fn-next{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-  .float-nav button.fn-next:hover{filter:brightness(1.08)}
-}
 @keyframes capEnter { from{ opacity:0; transform:translateY(7px); } to{ opacity:1; transform:translateY(0); } }
 .caption.cap-enter { animation: capEnter .3s ease-out both; }
 @keyframes mainFade { from{ opacity:0; transform:translateY(5px); } to{ opacity:1; transform:translateY(0); } }
@@ -226,7 +218,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid 
 
   /* canvas: full width, taller */
   .stage > svg{max-height:none !important;width:100%;aspect-ratio:4/3}
-  .stage > canvas{aspect-ratio:4/3}
+  .stage > canvas{aspect-ratio:4/3;max-height:none}
 
   /* controls: big touch targets */
   .controls{display:flex;flex-wrap:wrap;gap:8px;padding:12px}

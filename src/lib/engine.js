@@ -116,7 +116,7 @@ export function drawRoad(svg, road){
     const t=txt(g,30,250,'BUS',{fill:paint,'font-size':20}); t.setAttribute('transform',`rotate(${ROT[d]}) rotate(180 30 250)`); }); }
   const autoZ = (type==='cross'||type==='T') && road.zebra!==false;
   const zebraDirs = road.zebra===false ? [] : (road.zebra||[]).length ? road.zebra : (autoZ ? arms : []);
-  zebraDirs.forEach(d=>{ const z=el('g',{fill:paint,opacity:.5},g); for(let i=-54;i<56;i+=16) el('rect',{x:i,y:-112,width:10,height:26},z); z.setAttribute('transform',`rotate(${ROT[d]})`); });
+  zebraDirs.forEach(d=>{ const z=el('g',{fill:paint,opacity:.5},g); for(let i=-54;i<56;i+=16) el('rect',{x:i,y:86,width:10,height:26},z); z.setAttribute('transform',`rotate(${ROT[d]})`); });
   if(road.driveway){ const dw = el('g',{},g); const y = road.driveway.y||150;
     el('rect',{x:60,y:y-26,width:80,height:52,fill:'var(--kerb)'},dw);
     el('rect',{x:100,y:y-20,width:220,height:40,fill:asphalt,opacity:.9},dw);
@@ -150,29 +150,115 @@ export function drawSigns(svg, signs){
   });
   return g;
 }
-// Near-side placement: outside junction box (±82), right of approach lanes.
-// E and W lights use y=±40 (centered on E-W road) to avoid overlap with N-S bike-lane column.
+// Near-side placement for car signals: outside junction box (±82), right of approach lane.
 const LIGHT_POS = { S:[62,90], N:[-62,-90], E:[90,-40], W:[-90,40] };
-export function drawLights(svg, road){
+// Pedestrian Ampelmännchen: at the far corner of the crossing (northeast for S-arm ped),
+// visible near the zebra crossing the ped walks through.
+const PED_LIGHT_POS = { S:[108,-90], N:[-108,90], E:[114,-108], W:[-114,108] };
+// Bike signal: at bike lane width (x=82), same approach side as car signal.
+const BIKE_LIGHT_POS = { S:[82,90], N:[-82,-90], E:[90,-82], W:[-90,82] };
+
+export function drawLights(svg, road, kinds){
+  // kinds: { 'S':'car'|'ped'|'bike', ... } — omit for all-car default.
   const heads = {};
   if(!road.lights) return heads;
   const g = el('g',{class:'lights'},svg);
   road.lights.forEach(d=>{
-    const [x,y] = LIGHT_POS[d];
-    // E-W lights are seen from the side in top-down view → rotate 90° to appear horizontal.
-    // E (westbound traffic from right): rotate(90)  → red on left, green on right
-    // W (eastbound traffic from left):  rotate(-90) → red on right, green on left
-    const rot = d==='E' ? ' rotate(90)' : d==='W' ? ' rotate(-90)' : '';
-    const h = el('g',{transform:`translate(${x} ${y})${rot}`},g);
-    el('rect',{x:-9,y:-24,width:18,height:48,rx:4,fill:'#111'},h);
-    const lamps = { red: el('circle',{cx:0,cy:-14,r:5.5,fill:'#3a1a1a'},h), yellow: el('circle',{cx:0,cy:0,r:5.5,fill:'#3a3418'},h), green: el('circle',{cx:0,cy:14,r:5.5,fill:'#173a22'},h) };
-    const arrow = el('path',{d:'M-4 14 H3 M1 11 L4 14 L1 17',stroke:'#0b2a14','stroke-width':1.6,fill:'none',opacity:0},h);
-    if(road.gruenpfeil && road.gruenpfeil.includes(d)){ const p=el('g',{transform:'translate(11 -22)'},h); p.innerHTML = signSVG('720',16); }
-    heads[d] = { lamps, arrow };
+    const kind = (kinds && kinds[d]) || 'car';
+    if(kind === 'ped'){
+      heads[d] = _drawPedHead(g, d);
+    } else if(kind === 'bike'){
+      heads[d] = _drawBikeHead(g, d);
+    } else {
+      const [x,y] = LIGHT_POS[d];
+      const rot = d==='E' ? ' rotate(90)' : d==='W' ? ' rotate(-90)' : '';
+      const h = el('g',{transform:`translate(${x} ${y})${rot}`},g);
+      el('rect',{x:-9,y:-24,width:18,height:48,rx:4,fill:'#111'},h);
+      const lamps = { red:el('circle',{cx:0,cy:-14,r:5.5,fill:'#3a1a1a'},h), yellow:el('circle',{cx:0,cy:0,r:5.5,fill:'#3a3418'},h), green:el('circle',{cx:0,cy:14,r:5.5,fill:'#173a22'},h) };
+      const arrow = el('path',{d:'M-4 14 H3 M1 11 L4 14 L1 17',stroke:'#0b2a14','stroke-width':1.6,fill:'none',opacity:0},h);
+      if(road.gruenpfeil && road.gruenpfeil.includes(d)){ const p=el('g',{transform:'translate(11 -22)'},h); p.innerHTML = signSVG('720',16); }
+      heads[d] = { lamps, arrow };
+    }
   });
   return heads;
 }
+
+// Berlin Ampelmännchen pedestrian signal — 2 lenses (no yellow), authentic proportions.
+// Hat brim is the most distinctive feature: wide (≈85% of circle), with a narrower crown.
+function _drawPedHead(parent, dir){
+  const [x,y] = PED_LIGHT_POS[dir];
+  const h = el('g',{transform:`translate(${x} ${y})`},parent);
+  // Housing: taller box to accommodate the figures with hats
+  el('rect',{x:-12,y:-30,width:24,height:60,rx:4,fill:'#111'},h);
+  el('rect',{x:-12,y:-30,width:24,height:60,rx:4,fill:'none',stroke:'#2a2a2a','stroke-width':1},h);
+
+  // ClipPath matching the housing shape — prevents lens circles from escaping rounded corners
+  const clipId = `pc-${Math.random().toString(36).slice(2,7)}`;
+  const cp = el('clipPath',{'id':clipId}, el('defs',{},h));
+  el('rect',{x:-12,y:-30,width:24,height:60,rx:4},cp);
+
+  // Red lens background (top)
+  const rC = el('circle',{cx:0,cy:-15,r:11,fill:'#3a1a1a','clip-path':`url(#${clipId})`},h);
+  // Red standing Ampelmännchen — scaled to 75% so figure sits inside the lens with breathing room
+  const rF = el('g',{transform:'translate(0 -15) scale(0.75)',fill:'#3a1a1a',stroke:'#3a1a1a','stroke-linecap':'round','stroke-linejoin':'round'},h);
+  el('rect',{x:-3.5,y:-11,width:7,height:2.3,rx:0.6},rF);       // hat crown
+  el('rect',{x:-9,y:-8.7,width:18,height:2,rx:0.6},rF);          // hat brim (wide)
+  el('circle',{cx:0,cy:-5.8,r:2.6},rF);                          // head
+  el('rect',{x:-2.8,y:-3,width:5.6,height:5.5,rx:0.9},rF);       // body
+  el('path',{d:'M-2.8 -1.5 L-10 0.5 M2.8 -1.5 L10 0.5','stroke-width':2.3,fill:'none'},rF); // arms wide
+  el('path',{d:'M-2 2.5 L-2 9 M2 2.5 L2 9','stroke-width':2.6,fill:'none'},rF);              // legs
+  el('path',{d:'M-2 9 L-5 9.5 M2 9 L5 9.5','stroke-width':2.1,fill:'none'},rF);              // feet
+
+  // Green lens background (bottom)
+  const gC = el('circle',{cx:0,cy:15,r:11,fill:'#173a22','clip-path':`url(#${clipId})`},h);
+  // Green walking Ampelmännchen — scaled to 75%
+  const gF = el('g',{transform:'translate(0 15) scale(0.75)',fill:'#173a22',stroke:'#173a22','stroke-linecap':'round','stroke-linejoin':'round'},h);
+  el('rect',{x:-2,y:-11,width:7.5,height:2.3,rx:0.6},gF);        // hat crown (offset fwd)
+  el('rect',{x:-8.5,y:-8.7,width:18,height:2,rx:0.6},gF);        // hat brim
+  el('circle',{cx:0.5,cy:-5.8,r:2.6},gF);                        // head (slightly fwd)
+  el('rect',{x:-2,y:-3,width:5,height:5.3,rx:0.9,transform:'rotate(-9 1.5 0)'},gF); // body tilted
+  el('path',{d:'M-2 -1.5 L-9 -5.5','stroke-width':2.3,fill:'none'},gF);  // arm raised back
+  el('path',{d:'M3 -0.5 L8.5 2','stroke-width':2.3,fill:'none'},gF);     // arm swinging fwd
+  el('path',{d:'M-0.5 2.3 L-6 9','stroke-width':2.6,fill:'none'},gF);    // leg forward
+  el('path',{d:'M2 2.3 L6.5 8.5','stroke-width':2.6,fill:'none'},gF);    // leg back
+  el('path',{d:'M-6 9 L-9 9','stroke-width':2.1,fill:'none'},gF);        // front foot
+  el('path',{d:'M6.5 8.5 L9 9','stroke-width':2.1,fill:'none'},gF);      // back foot
+
+  return { kind:'ped', rC, gC, rF, gF };
+}
+
+// Bike signal — blue badge on top + standard 3-lamp body at bike lane position.
+function _drawBikeHead(parent, dir){
+  const [x,y] = BIKE_LIGHT_POS[dir];
+  const rot = dir==='E' ? ' rotate(90)' : dir==='W' ? ' rotate(-90)' : '';
+  const h = el('g',{transform:`translate(${x} ${y})${rot}`},parent);
+  // Blue bike roundel badge
+  el('rect',{x:-8,y:-33,width:16,height:11,rx:2,fill:'#1a4a8a'},h);
+  el('circle',{cx:-3,cy:-27.5,r:2.5,fill:'none',stroke:'#88AAFF','stroke-width':1.3},h);
+  el('circle',{cx:3,cy:-27.5,r:2.5,fill:'none',stroke:'#88AAFF','stroke-width':1.3},h);
+  el('path',{d:'M-3 -27.5 L0 -30 L3 -27.5',stroke:'#88AAFF','stroke-width':1.3,fill:'none'},h);
+  // 3-lamp body
+  el('rect',{x:-8,y:-22,width:16,height:44,rx:3,fill:'#111'},h);
+  const lamps = { red:el('circle',{cx:0,cy:-12,r:5,fill:'#3a1a1a'},h), yellow:el('circle',{cx:0,cy:0,r:5,fill:'#3a3418'},h), green:el('circle',{cx:0,cy:12,r:5,fill:'#173a22'},h) };
+  const arrow = el('path',{d:'M-3 12 H2 M0 9 L3 12 L0 15',stroke:'#0b2a14','stroke-width':1.5,fill:'none',opacity:0},h);
+  return { kind:'bike', lamps, arrow };
+}
 export function setLight(head, state, t){
+  // Pedestrian Ampelmännchen: only red/green, no yellow phase.
+  if(head.kind === 'ped'){
+    const rOn='#FF3B30', gOn='#34D058', rOff='#3a1a1a', gOff='#173a22';
+    // Figures are dark silhouettes on a lit lens (like a physical black mask over illuminated glass).
+    const figOnRed = '#1a0505', figOnGreen = '#052205';
+    const showGreen = state==='green' || (state==='flash' && Math.floor(t*2)%2===0);
+    head.rC.setAttribute('fill', showGreen ? rOff : rOn);
+    head.rF.setAttribute('fill', showGreen ? rOff : figOnRed);
+    head.rF.setAttribute('stroke', showGreen ? rOff : figOnRed);
+    head.gC.setAttribute('fill', showGreen ? gOn : gOff);
+    head.gF.setAttribute('fill', showGreen ? figOnGreen : gOff);
+    head.gF.setAttribute('stroke', showGreen ? figOnGreen : gOff);
+    return;
+  }
+  // Car or bike: standard 3-lamp logic.
   const L = head.lamps; const off = { red:'#3a1a1a', yellow:'#3a3418', green:'#173a22' };
   L.red.setAttribute('fill', off.red); L.yellow.setAttribute('fill', off.yellow); L.green.setAttribute('fill', off.green); head.arrow.setAttribute('opacity',0);
   const on = { red:'#FF3B30', yellow:'#FFC300', green:'#34D058' };
@@ -191,7 +277,15 @@ export function actorColor(a, idx){
 }
 export function drawVehicle(g, a, color, youIsBike=false){
   const k = a.kind;
-  if(k==='ped'){ el('circle',{cx:0,cy:0,r:8,fill:color,stroke:'#2b2b2b','stroke-width':2},g); el('circle',{cx:0,cy:-1,r:3.2,fill:'#2b2b2b'},g); return; }
+  if(k==='ped'){
+    // Person silhouette — head + torso + arms + legs (centered; engine rotates to direction of travel)
+    const sc = '#2b2b2b';
+    el('circle',{cx:0,cy:-6,r:3.8,fill:color,stroke:sc,'stroke-width':1.5},g); // head
+    el('rect',{x:-3,y:-2,width:6,height:5.5,rx:1.5,fill:color,stroke:sc,'stroke-width':1.5},g); // torso
+    el('path',{d:'M-3 -1 L-8 1.5 M3 -1 L8 1.5',stroke:sc,'stroke-width':2.5,'stroke-linecap':'round',fill:'none'},g); // arms
+    el('path',{d:'M-2.5 3.5 L-3.5 9 M2.5 3.5 L3.5 9',stroke:sc,'stroke-width':2.5,'stroke-linecap':'round',fill:'none'},g); // legs
+    return;
+  }
   if(k==='bike'||(k==='you'&&youIsBike)){
     // drop shadow
     const sg=el('g',{transform:'translate(3,3.5)',opacity:.22},g);
@@ -234,11 +328,20 @@ export function drawVehicle(g, a, color, youIsBike=false){
   if(k==='tram'){ el('rect',{x:-13,y:-58,width:26,height:116,rx:8,fill:color,stroke:'#8a7a1a','stroke-width':1.5},g); el('rect',{x:-9,y:-50,width:18,height:100,rx:3,fill:'#4a4630',opacity:.55},g); el('path',{d:'M-9 -20 H9 M-9 20 H9',stroke:color,'stroke-width':3},g); el('rect',{x:-6,y:-57,width:12,height:5,fill:'#ffe9a8'},g); return; }
   if(k==='bus'){ el('rect',{x:-13,y:-40,width:26,height:80,rx:5,fill:color,stroke:'#8a7a1a','stroke-width':1.5},g); el('rect',{x:-10,y:-32,width:20,height:64,rx:2,fill:'#4a4630',opacity:.55},g); el('rect',{x:-8,y:-40,width:16,height:5,fill:'#ffe9a8'},g); return; }
   if(k==='ambulance'){ el('rect',{x:-12,y:-24,width:24,height:48,rx:5,fill:color,stroke:'#b32020','stroke-width':2},g); el('rect',{x:-12,y:-4,width:24,height:8,fill:'#d62828'},g); el('rect',{x:-10,y:-16,width:20,height:7,rx:1,fill:'#6fb8ff',opacity:.9},g); el('circle',{cx:0,cy:-19,r:3.5,fill:'#2f7cff',class:'blue'},g); return; }
+  // Body
   el('path',{d:'M-11 -22 L11 -22 Q13 -22 13 -19 L13 14 Q13 22 10 22 L-10 22 Q-13 22 -13 14 L-13 -19 Q-13 -22 -11 -22 Z',fill:color,stroke:'#3a3d42','stroke-width':1.5},g);
-  el('path',{d:'M-8 -20 L8 -20 L8 -9 L-8 -9 Z',fill:'#20242a',opacity:.8},g);
-  el('rect',{x:-7,y:11,width:14,height:5,rx:1.5,fill:'#20242a',opacity:.6},g);
-  el('rect',{x:-10,y:-23,width:4,height:3,rx:1,fill:'#ffe98a'},g); el('rect',{x:6,y:-23,width:4,height:3,rx:1,fill:'#ffe98a'},g);
-  el('rect',{x:-10,y:20,width:4,height:3,rx:1,fill:'#cc2200',opacity:.75},g); el('rect',{x:6,y:20,width:4,height:3,rx:1,fill:'#cc2200',opacity:.75},g);
+  // Hood — darker band at front so windshield reads as separate from the nose
+  el('rect',{x:-11,y:-22,width:22,height:7,rx:2,fill:'rgba(0,0,0,0.14)'},g);
+  // Windshield — trapezoidal (wider at hood side), clearly front
+  el('path',{d:'M-9 -15 L9 -15 L7 -5 L-7 -5 Z',fill:'#20242a',opacity:.9},g);
+  // Rear window — noticeably smaller than windshield so front/rear are unambiguous
+  el('rect',{x:-6,y:9,width:12,height:4,rx:1,fill:'#20242a',opacity:.72},g);
+  // Headlights — wide bright strips across front (yellow = front is universal)
+  el('rect',{x:-11,y:-22,width:8,height:3,rx:1,fill:'#ffe98a'},g);
+  el('rect',{x:3,y:-22,width:8,height:3,rx:1,fill:'#ffe98a'},g);
+  // Tail lights — wide red strips at rear
+  el('rect',{x:-11,y:19,width:8,height:3,rx:1,fill:'#cc2200',opacity:.9},g);
+  el('rect',{x:3,y:19,width:8,height:3,rx:1,fill:'#cc2200',opacity:.9},g);
   const side = (a.turn==='left'||a.turn==='leftwide'||a.turn==='uturn') ? -1 : (a.turn==='right'||a.turn==='bikeright') ? 1 : 0;
   const s = a.indicator!=null ? a.indicator : side;
   if(s){ const ind = el('g',{class:'ind',opacity:0},g); el('rect',{x:s*9-2,y:-22,width:4,height:3,fill:'#FFB000'},ind); el('rect',{x:s*9-2,y:19,width:4,height:3,fill:'#FFB000'},ind); }
@@ -268,7 +371,27 @@ export class SceneView {
     el('rect',{x:-320,y:-320,width:640,height:640,fill:'var(--ground)'},svg);
     drawRoad(svg, scene.road||{});
     (scene.extras||[]).forEach(x=>{ const g=el('g',{},svg); g.innerHTML = x; });
-    this.heads = drawLights(svg, scene.road||{});
+    // Build per-direction signal kinds from actors.
+    // Vehicle actors get car lights. Peds/bikes get their own specialized signals
+    // at distinct positions, keyed as 'ped_S' / 'bike_S' in this.heads.
+    const road = scene.road || {};
+    const carDirs = new Set(), pedDirs = new Set(), bikeDirs = new Set();
+    (scene.actors||[]).forEach(a => {
+      if (!a.from || !road.lights || !road.lights.includes(a.from)) return;
+      if (a.kind === 'ped') pedDirs.add(a.from);
+      else if (a.kind === 'bike') bikeDirs.add(a.from);
+      else carDirs.add(a.from);
+    });
+    // Draw car signals (filtered to only relevant directions)
+    const filteredRoad = road.lights
+      ? { ...road, lights: road.lights.filter(d => carDirs.has(d)) }
+      : road;
+    this.heads = drawLights(svg, filteredRoad);
+    // Draw ped signals at Ampelmännchen positions, keyed 'ped_D'
+    const lightsG = svg.querySelector('.lights') || el('g',{class:'lights'},svg);
+    pedDirs.forEach(d => { this.heads['ped_'+d] = _drawPedHead(lightsG, d); });
+    // Draw bike signals at bike-lane positions, keyed 'bike_D'
+    bikeDirs.forEach(d => { this.heads['bike_'+d] = _drawBikeHead(lightsG, d); });
     drawSigns(svg, scene.signs);
     (scene.labels||[]).forEach(l=> txt(svg,l.x,l.y,l.text,{fill:'var(--ink)','font-size':l.size||13,opacity:.85}));
     this.groups = {}; (scene.order||[]).forEach((grp,i)=> grp.forEach(id=> this.groups[id]=i));
@@ -278,7 +401,7 @@ export class SceneView {
     this.actors = (scene.actors||[]).map((a,i)=>this.makeActor(a,i));
     const lastGroup = (scene.order||[]).length-1;
     this.goTs = []; { let tg=T_FIRST; (scene.order||[]).forEach(grp=>{ this.goTs.push(tg); const mx=Math.max(1, ...grp.map(id=>{ const d=(scene.actors||[]).find(a=>a.id===id)||{}; return d.travel||TRAVEL[d.kind]||2.4; })); tg += Math.max(T_GAP, mx*0.85+0.3); }); }
-    this.lights = scene.lights || null;
+    this.lights = scene.lights || computeLightPhases(scene, this.goTs);
     let end = lastGroup>=0 ? this.goTs[lastGroup] + 3.8 : 4.5;
     this.actors.forEach(a=>{ if(a.def.group==null && !a.def.through && a.def.kind==='ped' && a.def.autoGo) end=Math.max(end, 5); });
     this.duration = scene.duration || end;
@@ -328,7 +451,7 @@ export class SceneView {
   }
   setTime(t){
     this.t = t; const sc = this.scene;
-    if(this.lights && this.heads){ let cur={}; this.lights.forEach(k=>{ if(k.at<=t) cur=Object.assign({},cur,k); }); for(const d in this.heads) setLight(this.heads[d], cur[d]||'off', t); }
+    if(this.lights && this.heads){ let cur={}; this.lights.forEach(k=>{ if(k.at<=t) cur=Object.assign({},cur,k); }); for(const d in this.heads){ const dir = (d.startsWith('ped_')||d.startsWith('bike_')) ? d.slice(d.indexOf('_')+1) : d; setLight(this.heads[d], cur[d]??cur[dir]??'off', t); } }
     const blink = Math.floor(t*3)%2===0;
     this.actors.forEach(a=>{
       let x,y,ang,state='static';

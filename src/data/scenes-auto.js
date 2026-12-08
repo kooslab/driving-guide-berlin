@@ -279,7 +279,7 @@ export const SCENES = [
 
 // ===== Chapter 4: Traffic lights =====
 { id:'l-green-ped', ch:4, title:'Green light, but pedestrians have green too', de:'Grün heißt nicht frei',
-  road:{lights:['S','N','E','W'],stop:['S','N','E','W'],zebra:[]}, lights:[{at:0,S:'green',N:'green',E:'red',W:'red'}],
+  road:{lights:['S','N','E','W'],stop:['S','N','E','W'],zebra:['S']},
   actors:[{id:'you',kind:'you',from:'S',turn:'right'},{id:'p',kind:'ped',from:'S',turn:'ped',label:'Pedestrian'}],
   order:[['p'],['you']],
   captions:['Your light is green. You turn right — and the pedestrians crossing the side street also have green.','Green means "you may go if it is safe". Pedestrians on the crossing you turn into go first.','After they have crossed, you turn.'],
@@ -304,10 +304,10 @@ export const SCENES = [
   mistake:'Hesitating on a green arrow and losing the short phase for everyone behind you. Arrow lit = go.',
   stvo:'§ 37 Abs. 2 Nr. 1 StVO' },
 { id:'l-gruenpfeil', ch:4, title:'The green arrow plate: right on red, after stopping', de:'Grünpfeilschild',
-  road:{lights:['S','W'],stop:['S','W'],gruenpfeil:['S'],bike:['NS']}, lights:[{at:0,S:'red',W:'green'}],
-  actors:[{id:'you',kind:'you',from:'S',turn:'right'},{id:'bk',kind:'bike',from:'S',turn:'bike',through:true,delay:.3,label:'Cyclist on the cycle path'},{id:'w',kind:'car',from:'W',through:true,label:'Car with green from the left'}],
-  order:[['bk','w'],['you']],
-  captions:['Your light is red, but a small black plate with a green arrow hangs beside it.','First: stop completely at the stop line. Then look: the cyclist on the cycle path and the cross traffic with green have priority.','Only when you hinder nobody may you turn right on red.'],
+  road:{lights:['S','W'],stop:['S','W'],gruenpfeil:['S'],bike:['NS']}, lights:[{at:0,S:'red',W:'green',bike_S:'red'},{at:3.5,S:'red',W:'yellow',bike_S:'red'},{at:4.2,S:'red',W:'red',bike_S:'green'}],
+  actors:[{id:'you',kind:'you',from:'S',turn:'right'},{id:'bk',kind:'bike',from:'S',turn:'bike',through:true,label:'Cyclist on the cycle path'},{id:'w',kind:'car',from:'W',through:true,label:'Car with green from the left'}],
+  order:[['w'],['bk'],['you']],
+  captions:['Your light is red, but a small black plate with a green arrow hangs beside it. When W is green, the cycle path is also red.','The cross-traffic car goes first on green.','Then the cycle-path signal turns green — the cyclist goes.','After both have cleared, you turn right on red using the Grünpfeil plate.'],
   rule:'The green arrow plate allows a right turn at red — after a full stop at the line and only if you endanger or hinder nobody: not the cars with green, not cyclists on the cycle path, not pedestrians on the crossing. If in doubt, wait for green. Nobody may honk at you for waiting.',
   mistake:'Rolling around the corner without stopping. That is treated as running a red light: fine, points, possibly a driving ban.',
   berlin:'The Grünpfeil was invented in East Berlin (GDR) and is still common in the eastern districts. Some crossings now have a bicycle-only version.',
