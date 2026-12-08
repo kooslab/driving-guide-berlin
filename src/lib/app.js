@@ -106,7 +106,7 @@ export function initApp(SCENES, CHAPTERS, config) {
   function renderGlossary(){
     main.innerHTML = `<div class="crumb">Reference</div><div class="scene-head"><h2>Sign glossary</h2><p class="de">Every sign used in the scenes, with its official number. Tap "used in" to jump to a situation.</p></div>
       <div class="gloss" style="margin-top:18px">${Object.keys(SIGNS).map(code=>{ const s=SIGNS[code]; const used = SCENES.filter(sc=>(sc.signs||[]).some(x=>x.code===code));
-        return `<div class="g">${signSVG(code,56)}<div><b>${s.name}</b><span class="code">${/^\d/.test(code)?'Zeichen '+code:''}</span><p><b style="color:var(--ink)">${s.en}.</b> ${s.desc}</p>${used.length?`<p>Used in: ${used.slice(0,3).map(u=>`<a href="#s/${u.id}">${u.title}</a>`).join(' &middot; ')}</p>`:''}</div></div>`; }).join('')}</div>`;
+        return `<div class="g">${signSVG(code,56)}<div><b>${s.name}</b><span class="code">${s.label||(/^\d/.test(code)?'Zeichen '+code:'')}</span><p><b style="color:var(--ink)">${s.en}.</b> ${s.desc}</p>${used.length?`<p>Used in: ${used.slice(0,3).map(u=>`<a href="#s/${u.id}">${u.title}</a>`).join(' &middot; ')}</p>`:''}</div></div>`; }).join('')}</div>`;
   }
 
   function renderScene(id){
